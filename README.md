@@ -1,6 +1,6 @@
 # MO//TOR
 
-A futuristic racing board game for 2 to 10 players, ages 9 and up. Buy garages, collect cars, fit better parts, and race your rivals for cash or for the car itself.
+A futuristic racing board game for 2 to 10 players, ages 9 and up. Buy garages, collect cars, fit better parts, and race your rivals for cash or for the car itself. You drive every race yourself.
 
 Play on a TV with phones, on phones only, or on one phone passed around. Players join by scanning a code. No accounts needed.
 

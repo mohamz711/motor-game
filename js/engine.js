@@ -9,7 +9,7 @@ const games={};
 function makeGame(code){if(games[code])return games[code];const r=rng('motor-'+code);return games[code]={code,W:pick(r,WORLDS),gar:shuf(r,GNAMES).slice(0,10)}}
 
 const RULES={cash:600,payday:200,garage:200,up:[0,0,150,250],fee:[0,40,80,140],part:60,bail:100,decline:50,purse:100,maxCars:6,gp:[600,300,150]};
-const newState=code=>({code,ph:'lobby',len:1,players:[],gar:range(10).map(()=>[-1,1]),round:0,max:8,cur:0,st:'',roll:[0,0],did:0,path:null,ev:null,offer:[],race:null,sk:'',si:0,ack:{},win:null,eid:0,tv:0});
+const newState=code=>({code,ph:'lobby',len:1,players:[],gar:range(10).map(()=>[-1,1]),round:0,max:8,cur:0,st:'',roll:[0,0],did:0,path:null,ev:null,offer:[],race:null,sk:'',si:0,ack:{},win:null,eid:0,tv:0,bye:null});
 const roundsFor=(n,len)=>Math.max(3,(n<=2?14:n===3?11:n===4?9:n<=6?7:n<=8?5:4)+(len===0?-3:len===2?4:0));
 /* a car in someone's garage is [catalog number, engine, tires, jets] */
 const mk=c=>{const s=c[1]+c[2]+c[3];return s>=8?3:s>=4?2:1},stat=(c,i)=>CARS[c[0]][2+i]+c[1+i]+mk(c)-1,power=c=>stat(c,0)+stat(c,1)+stat(c,2),carVal=c=>PRICE[CARS[c[0]][8]]+(c[1]+c[2]+c[3])*60;
@@ -54,20 +54,55 @@ function land(S,i,rnd,depth=0){const p=S.players[i],t=TRACK[p.pos];S.st='res';
   if(e==='part'){const c=p.cars[best(p)],k=[1,2,3].reduce((b,j)=>c[j]<c[b]?j:b,1);c[k]=Math.min(3,c[k]+1)}
   if(e==='torace'){while(TRACK[p.pos]!=='race'){p.pos=(p.pos+1)%32;if(!p.pos)payday(S,i)}land(S,i,rnd,1)}
   event(S,{k:'news',p:i,id:n,a:d})}}
-function resolve(S,rnd){const R=S.race,cars=R.who.map((w,i)=>w<0?R.w:S.players[w].cars[R.pk[i][0]].slice());R.cv=cars;
- R.who.forEach((w,i)=>{if(w>=0)S.players[w].nit-=R.pk[i][1]+R.pk[i][2]+R.pk[i][3]});
- const duel=R.who.length===2&&R.k!==3;
- R.s=cars.map((c,i)=>R.t.map((leg,k)=>stat(c,leg)+1+Math.floor(rnd()*6)+(R.pk[i][k+1]?3:0)+(duel?edge(c,cars[1-i]):0)));
- /* furthest down the road wins; a photo finish is settled by one extra point */
- const tot=a=>a[0]+a[1]+a[2];if(duel&&tot(R.s[0])===tot(R.s[1]))R.s[rnd()<.5?0:1][2]++;const sum=R.s.map(tot);
- if(duel){R.win=sum[0]>sum[1]?0:1;
+/* ---- driving. The same sums run on every screen, so computer cars look identical everywhere ---- */
+const DT=1/60,legLen=k=>k===3?400:300,raceLen=k=>3*legLen(k);
+const _co={};
+/* rows of obstacles (never all three lanes) and speed pads, laid out from the race number */
+function course(S){const R=S.race,key=S.code+R.id+':'+R.k;if(_co.key===key)return _co.v;const r=rng(key+'t'),G=legLen(R.k),L=3*G,rows=[],pads=[];
+ for(let x=105;x<L-50;){const l=R.t[Math.min(2,x/G|0)],gap=(l===1?48:l===0?64:57)+r()*16;rows.push({x,b:shuf(r,[0,1,2]).slice(0,r()<(l===1?.5:.33)?2:1),k:Math.floor(r()*4)});if(r()<.5)pads.push({x:x+gap*.52,l:Math.floor(r()*3),j:l===2});x+=gap}
+ _co.key=key;return _co.v={L,G,rows,pads,t:R.t}}
+/* top speed on each leg: a better car helps, but one crash costs more than a few points of stats */
+function newCar(S,w){const R=S.race,c=R.cv[w],foe=R.who.length===2&&R.k!==3?R.cv[1-w]:null;return{t:0,x:0,v:0,l:R.k===3?w%3:w*2,y:R.k===3?w%3:w*2,sp:R.t.map(g=>34.6+.36*(stat(c,g)+(foe?edge(c,foe):0))),bo:R.bo[w],used:0,bt:0,sk:0,iv:0,air:0,o:0,p:0,hits:0,f:0,ev:''}}
+const steer=(c,d)=>{const l=Math.max(0,Math.min(2,c.l+d));if(l===c.l||c.f)return false;c.l=l;return true};
+const boost=c=>{if(c.f||c.bt>.15||c.used>=c.bo||c.t<=0)return false;c.used++;c.bt=1.1;c.sk=0;return true};
+function step(c,T){if(c.f)return;c.t+=DT;let g=c.sp[Math.min(2,c.x/T.G|0)];if(c.bt>0){c.bt-=DT;g*=1.5}if(c.sk>0){c.sk-=DT;g=15}if(c.iv>0)c.iv-=DT;if(c.air>0)c.air-=DT;
+ c.v=c.v<g?Math.min(g,c.v+(c.bt>0?50:14)*DT):Math.max(g,c.v-(c.sk>0?95:24)*DT);const d=c.l-c.y,m=6.5*DT;c.y=Math.abs(d)<=m?c.l:c.y+(d>0?m:-m);c.x+=c.v*DT;
+ for(let o;(o=T.rows[c.o])&&o.x<=c.x;c.o++)if(c.air<=0&&c.iv<=0&&o.b.some(q=>Math.abs(q-c.y)<.55)){c.sk=.45;c.iv=1.1;c.bt=0;c.hits++;c.ev='hit'}
+ for(let o;(o=T.pads[c.p])&&o.x<=c.x;c.p++)if(Math.abs(o.l-c.y)<.55){c.bt=Math.max(c.bt,.9);c.sk=0;if(o.j)c.air=.8;c.ev='pad'}
+ if(c.x>=T.L){c.f=c.t-(c.x-T.L)/c.v;c.x=T.L}}
+/* a computer driver: spots most obstacles, not all of them */
+function botRun(S,w){const T=course(S),c=newCar(S,w),r=rng(S.code+S.race.id+'b'+w),tr=[[0,0,c.y,0]];let seen=-1,k=0;
+ while(!c.f&&c.t<120){const o=T.rows[c.o],p=T.pads[c.p];
+  if(o&&seen!==c.o&&o.x-c.x<44){seen=c.o;if(o.b.includes(c.l)&&r()>.27){const f=[0,1,2].filter(q=>!o.b.includes(q)).sort((a,b)=>Math.abs(a-c.l)-Math.abs(b-c.l));steer(c,f[0]-c.l)}if(r()<.3)boost(c)}
+  else if(p&&(!o||p.x<o.x)&&p.x-c.x<20&&p.x-c.x>19.2&&r()<.7)steer(c,Math.sign(p.l-c.l));
+  step(c,T);if(++k%6===0||c.f)tr.push([c.t,c.x,c.y,c.v])}
+ return{tr,ms:Math.round((c.f||c.t)*1000),used:c.used}}
+/* everyone has chosen a car: line up. dr says who drives: 0 computer, 1 their own phone, 2 the host's screen */
+function resolve(S){const R=S.race;R.cv=R.who.map((w,i)=>w<0?R.w:S.players[w].cars[R.pk[i][0]].slice());
+ R.bo=R.who.map(w=>1+(w<0?1:Math.min(3,S.players[w].nit)));R.dr=R.who.map(w=>w<0||S.players[w].b?0:S.players[w].l===1?1:2);R.ms=R.who.map(()=>-1);R.us=R.who.map(()=>0);R.fin=0;S.st='run';
+ R.dr.forEach((d,w)=>{if(!d){const b=botRun(S,w);R.ms[w]=b.ms;R.us[w]=b.used}})}
+/* a phone went quiet, or nobody wants to drive: the computer finishes the race for that car */
+function autopilot(S,w,rnd=Math.random){const R=S.race;if(S.st!=='run'||R.fin||R.ms[w]!==-1)return false;const b=botRun(S,w);R.dr[w]=0;R.ms[w]=b.ms;R.us[w]=b.used;settle(S,rnd);return true}
+function settle(S,rnd){const R=S.race;if(R.fin||R.ms.includes(-1))return;R.fin=1;
+ R.who.forEach((w,i)=>{if(w>=0){const p=S.players[w];p.nit=Math.max(0,p.nit-Math.max(0,R.us[i]-1))}});
+ if(R.k!==3){R.win=R.ms[0]===R.ms[1]?(rnd()<.5?0:1):R.ms[0]<R.ms[1]?0:1;
   const a=R.who[R.win],b=R.who[1-R.win];if(a>=0)S.players[a].w++;
   if(R.k===0){const d=-give(S,b,-R.bet);give(S,a,d+RULES.purse);R.got=d+RULES.purse}
   if(R.k===1){const bi=R.pk[1-R.win][0],[car]=S.players[b].cars.splice(bi,1);if(!S.players[b].cars.length)S.players[b].cars.push([S.players[b].c,0,0,0]);gain(S,a,car)}
   if(R.k===2&&a>=0)gain(S,a,R.w);
   R.cop=0;if(R.k<2&&rnd()<.17){if(S.players[a].card){S.players[a].card=0;R.cop=2}else{toJail(S,a);R.cop=1}}}
- else{const ord=range(cars.length).sort((x,y)=>sum[y]-sum[x]||x-y);R.ord=ord;R.win=ord[0];ord.slice(0,3).forEach((o,k)=>give(S,R.who[o],RULES.gp[k]));S.players[R.who[ord[0]]].w++}
- S.st='run'}
+ else{const ord=range(R.who.length).filter(x=>R.who[x]>=0).sort((x,y)=>R.ms[x]-R.ms[y]||x-y);R.ord=ord;R.win=ord[0];ord.slice(0,3).forEach((o,k)=>give(S,R.who[o],RULES.gp[k]));S.players[R.who[ord[0]]].w++}}
+function crown(S){const w=S.players.map((_,j)=>worth(S,j)),m=Math.max(...w);S.win=range(w.length).filter(j=>w[j]===m);S.race=null;S.st='';S.ph='over'}
+/* somebody leaves for good: their piece, cars and money go, and their garages are for sale again */
+function drop(S,i,rnd=Math.random){const p=S.players[i];if(!p||S.ph==='over')return false;S.players.splice(i,1);if(S.ph==='lobby')return true;
+ const m=x=>x>i?x-1:x,R=S.race,was=S.cur,at=R?R.who.indexOf(i):-1;S.gar=S.gar.map(([o,l])=>o===i?[-1,1]:[m(o),l]);S.path=null;S.bye={n:p.n,id:++S.eid};
+ if(S.ev){if(S.ev.p===i||S.ev.q===i)S.ev=null;else{S.ev.p=m(S.ev.p);if('q'in S.ev)S.ev.q=m(S.ev.q)}}
+ if(S.players.length<2||S.players.every(q=>q.b)){S.cur=0;crown(S);return true}
+ if(R)R.who=R.who.map(x=>x===i?-2:m(x));
+ if(S.ph==='turn'){if(i===was){S.cur=i-1;advance(S,rnd);return true}S.cur=m(was);if(at>=0){S.race=null;S.st='res';event(S,{k:'off',p:S.cur})}return true}
+ S.cur=0;if(S.ph!=='gp')return true;
+ if(S.st==='pick'){R.who.splice(at,1);R.pk.splice(at,1);if(R.pk.every(Boolean)){resolve(S);settle(S,rnd)}}
+ else{R.ms[at]=-2;R.dr[at]=0;if(R.fin){R.ord=R.ord.filter(o=>o!==at);R.win=R.ord[0]}else settle(S,rnd)}return true}
 /* returns true when the move was allowed */
 function act(S,i,a,rnd=Math.random){const p=S.players[i],mine=S.ph==='turn'&&i===S.cur,st=S.st;
  switch(a.t){
@@ -88,20 +123,21 @@ function act(S,i,a,rnd=Math.random){const p=S.players[i],mine=S.ph==='turn'&&i==
   S.race={k:a.k,who:[i,a.o],bet,t:newTrack(rnd),pk:[null,null],cv:[],s:null,id:++S.eid};S.st='ask';S.ev=null;return true}
  case'yes':if(S.ph!=='turn'||st!=='ask'||S.race.who[1]!==i)return false;S.st='pick';return true;
  case'no':{if(S.ph!=='turn'||st!=='ask'||S.race.who[1]!==i)return false;const d=-give(S,i,-RULES.decline);give(S,S.cur,d);S.race=null;S.st='res';event(S,{k:'chicken',p:i,q:S.cur,a:d});return true}
- case'pick':{if(st!=='pick'||!S.race)return false;const w=S.race.who.indexOf(i);if(w<0||S.race.pk[w]||!isInt(a.car,p.cars.length)||!Array.isArray(a.nit)||a.nit.length!==3)return false;const n=a.nit.map(x=>x?1:0);if(n[0]+n[1]+n[2]>p.nit)return false;S.race.pk[w]=[a.car,...n];if(S.race.pk.every(Boolean))resolve(S,rnd);return true}
+ case'pick':{if(st!=='pick'||!S.race)return false;const w=S.race.who.indexOf(i);if(w<0||S.race.pk[w]||!isInt(a.car,p.cars.length))return false;S.race.pk[w]=[a.car];if(S.race.pk.every(Boolean)){resolve(S);settle(S,rnd)}return true}
+ case'fin':{const R=S.race;if(st!=='run'||!R||R.fin)return false;const w=R.who.indexOf(i);if(w<0||!R.dr[w]||R.ms[w]!==-1||!Number.isFinite(a.ms))return false;R.ms[w]=Math.max(12000,Math.min(120000,Math.round(a.ms)));R.us[w]=isInt(a.u,R.bo[w]+1)?a.u:0;settle(S,rnd);return true}
  case'skip':if(!mine||!(st==='race'||(st==='pick'&&S.race.k===2)))return false;S.race=null;S.st='res';event(S,{k:'pass',p:i});return true;
- case'end':if(S.ph==='gp'){if(st!=='run')return false;const w=S.players.map((_,j)=>worth(S,j)),m=Math.max(...w);S.win=range(w.length).filter(j=>w[j]===m);S.ph='over';return true}
-  if(S.ph!=='turn')return false;if(st==='run'&&S.race.who.includes(i)||mine&&(['res','gar','deal','scrap','run'].includes(st)||a.force)){advance(S,rnd);return true}return false}
+ case'end':if(st==='run'&&!S.race.fin&&!(a.force&&mine))return false;if(S.ph==='gp'){if(st!=='run')return false;crown(S);return true}
+  if(S.ph!=='turn')return false;if(st==='run'&&(S.race.who.includes(i)||S.race.dr.every(d=>!d))||mine&&(['res','gar','deal','scrap','run'].includes(st)||a.force)){advance(S,rnd);return true}return false}
  return false}
 
 /* computer drivers: sensible, not perfect */
 function bot(S,i,rnd=Math.random){const p=S.players[i],b=best(p);
  if(S.st==='pick'){const R=S.race,foe=R.w;let k=b,v=-1;p.cars.forEach((c,j)=>{let s=R.t.reduce((a,l)=>a+stat(c,l),0)+(foe?edge(c,foe)*3-edge(foe,c)*3:0)-(R.k===1?carVal(c)/500:0);if(s>v){v=s;k=j}});
-  let left=Math.min(p.nit,R.k===3?3:1+Math.floor(rnd()*2));const n=[0,0,0];shuf(rnd,[0,1,2]).forEach(q=>{if(left>0){n[q]=1;left--}});return{t:'pick',car:k,nit:n}}
+  return{t:'pick',car:k}}
  if(S.st==='ask'){const a=power(S.players[S.race.who[0]].cars[best(S.players[S.race.who[0]])]);return power(p.cars[b])+3>=a||rnd()<.3?{t:'yes'}:{t:'no'}}
  switch(S.st){
  case'roll':return{t:'roll'};case'jail':return p.cash>350?{t:'bail'}:{t:'break'};
- case'move':case'warp':{const val=x=>{const t=TRACK[x];if(t==='garage'){const[o,l]=S.gar[GAR_AT.indexOf(x)];return o<0?(p.cash>=260?7:2):o===i?5:-l}return{start:6,news:2,race:5,dealer:p.cash>300?5:1,police:p.card?0:-4,jail:0,nitro:p.nit<3?4:1,wild:6,scrap:6,tunnel:5}[t]+rnd()};
+ case'move':case'warp':{const val=x=>{const t=TRACK[x];if(t==='garage'){const[o,l]=S.gar[GAR_AT.indexOf(x)];return o===i?5:p.cash>=260?4.5:1}return{start:6,news:2,race:5,dealer:p.cash>300?5:1,police:p.card?0:-4,jail:0,nitro:p.nit<3?4:1,wild:6,scrap:6,tunnel:5}[t]+rnd()};
   if(S.st==='warp'){const o=range(32).filter(x=>x!==27&&x!==p.pos);return{t:'warp',to:o.reduce((a,x)=>val(x)+rnd()*2>val(a)?x:a,o[0])}}
   const m=moves(S);return{t:'move',k:m.reduce((a,k)=>val((p.pos+k)%32)>val((p.pos+a)%32)?k:a,m[0])}}
  case'gar':{const g=GAR_AT.indexOf(p.pos),[o,l]=S.gar[g];if(!S.did&&o<0&&p.cash>=RULES.garage+60)return{t:'buyg'};if(!S.did&&o===i&&l<3&&p.cash>=RULES.up[l+1]+80)return{t:'buyg'};
