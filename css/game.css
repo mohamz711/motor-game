@@ -112,3 +112,7 @@ label{font-weight:600;display:block}input{width:100%;min-height:3.1rem;border:2p
 #over .win img{height:min(44vh,25rem)}#over .ride{margin-top:-46px}
 @media(max-width:760px){#lineup div{flex:0 0 26%;margin:0 -3%}#lineup img{max-width:none}#lineup{height:86%}}
 #mkArt .big img{position:absolute;inset:0;margin:auto;height:100%;width:auto}
+
+/* one on one: a single road. Two drivers on one screen get a set of buttons each */
+.cn{position:absolute;left:10px;top:0;transform:translateY(-55%);background:#05060f;border-bottom:3px solid var(--m);padding:0 .6em;z-index:3;font-size:.95rem}.ctl{position:relative}.v2 .ctl{padding-top:16px}
+@media(min-aspect-ratio:1/1){.v2 .ctl{width:min(24%,18rem);flex-direction:column;padding-top:26px}.v2 .ctl:nth-child(2){order:-1}.v2 .ud{grid-template-columns:1fr}.v2 .cn{transform:none;top:2px}}
