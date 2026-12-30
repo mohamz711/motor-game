@@ -67,7 +67,7 @@ const steer=(c,d)=>{const l=Math.max(0,Math.min(2,c.l+d));if(l===c.l||c.f)return
 const boost=c=>{if(c.f||c.bt>.15||c.used>=c.bo||c.t<=0)return false;c.used++;c.bt=1.1;c.sk=0;return true};
 function step(c,T){if(c.f)return;c.t+=DT;let g=c.sp[Math.min(2,c.x/T.G|0)];if(c.bt>0){c.bt-=DT;g*=1.5}if(c.sk>0){c.sk-=DT;g=15}if(c.iv>0)c.iv-=DT;if(c.air>0)c.air-=DT;
  c.v=c.v<g?Math.min(g,c.v+(c.bt>0?50:14)*DT):Math.max(g,c.v-(c.sk>0?95:24)*DT);const d=c.l-c.y,m=6.5*DT;c.y=Math.abs(d)<=m?c.l:c.y+(d>0?m:-m);c.x+=c.v*DT;
- for(let o;(o=T.rows[c.o])&&o.x<=c.x;c.o++)if(c.air<=0&&c.iv<=0&&o.b.some(q=>Math.abs(q-c.y)<.55)){c.sk=.45;c.iv=1.1;c.bt=0;c.hits++;c.ev='hit'}
+ for(let o;(o=T.rows[c.o])&&o.x<=c.x;c.o++)if(c.air<=0&&c.iv<=0&&o.b.some(q=>Math.abs(q-c.y)<.46)){c.sk=.45;c.iv=1.1;c.bt=0;c.hits++;c.ev='hit'}
  for(let o;(o=T.pads[c.p])&&o.x<=c.x;c.p++)if(Math.abs(o.l-c.y)<.55){c.bt=Math.max(c.bt,.9);c.sk=0;if(o.j)c.air=.8;c.ev='pad'}
  if(c.x>=T.L){c.f=c.t-(c.x-T.L)/c.v;c.x=T.L}}
 /* a computer driver: spots most obstacles, not all of them */
@@ -144,5 +144,5 @@ function bot(S,i,rnd=Math.random){const p=S.players[i],b=best(p);
   const c=p.cars[b],s=[0,1,2].find(k=>c[k+1]<l);return s!==undefined&&p.cash>=partCost(S,i,g)+100?{t:'part',car:b,s}:{t:'end'}}
  case'deal':{const d=S.offer.filter(d=>PRICE[CARS[d][8]]+80<=p.cash&&p.cars.length<5).sort((x,y)=>CARS[y][8]-CARS[x][8])[0];return d!==undefined&&(p.cars.length<3||CARS[d][8]>1)?{t:'buy',d}:{t:'end'}}
  case'scrap':{let c=p.cars[b],k=b;if(c[1]+c[2]+c[3]===9){k=p.cars.findIndex(c=>c[1]+c[2]+c[3]<9);c=p.cars[k]}return{t:'scrap',car:k,s:[0,1,2].reduce((a,q)=>c[q+1]<c[a+1]?q:a,0)}}
- case'race':{const o=range(S.players.length).filter(j=>j!==i&&!S.players[j].j),q=pick(rnd,o),bets=[300,200,100,50].filter(x=>x<=S.players[q].cash&&x<=p.cash-60);return bets.length&&rnd()<.6?{t:'dare',o:q,k:0,bet:pick(rnd,bets)}:{t:'dare',o:q,k:1}}}
+ case'race':{const o=range(S.players.length).filter(j=>j!==i&&!S.players[j].j);if(!o.length)return{t:'skip'};const q=pick(rnd,o),bets=[300,200,100,50].filter(x=>x<=S.players[q].cash&&x<=p.cash-60);return bets.length&&rnd()<.6?{t:'dare',o:q,k:0,bet:pick(rnd,bets)}:{t:'dare',o:q,k:1}}}
  return{t:'end'}}
