@@ -11,7 +11,7 @@
 <body>
 <canvas id="cv" aria-label="3D game board"></canvas>
 <main id="home" class="scr">
- <header class="bar"><claude-share></claude-share><button class="mini" data-ui="help">How to play</button></header>
+ <header class="bar"><claude-share></claude-share><div class="hbtn"><button class="mini" data-ui="music" id="mus">Music on</button><button class="mini" data-ui="help">How to play</button></div></header>
  <h1 class="logo" aria-label="MO//TOR"><svg viewBox="0 0 640 210" aria-hidden="true"><defs><clipPath id="c1"><path d="M0 0h640v62H0zM0 98h640v90H0z"/></clipPath><clipPath id="c2"><path d="M0 62h640v36H0z"/></clipPath></defs><g font-family="Oxanium,Impact,sans-serif" font-size="150" font-weight="800" text-anchor="middle" letter-spacing="-5"><g class="gl"><text x="314" y="140" fill="#00e5ff">MO//TOR</text><text x="328" y="146" fill="#ff2a6d">MO//TOR</text></g><g stroke="#05060f" stroke-width="10" paint-order="stroke" stroke-linejoin="round"><text x="320" y="143" fill="#fff" clip-path="url(#c1)"><tspan fill="#f7f01a">MO</tspan><tspan fill="#ff2a6d">//</tspan>TOR</text><text x="332" y="143" fill="#fff" clip-path="url(#c2)"><tspan fill="#f7f01a">MO</tspan><tspan fill="#ff2a6d">//</tspan>TOR</text></g><path d="M96 160h448l14 14v24H110l-14-14z" fill="#05060f"/><path d="M96 160h448l14 14v24H110l-14-14z" fill="none" stroke="#00e5ff" stroke-width="2.5"/><text x="327" y="187" font-size="21" font-weight="700" letter-spacing="2" fill="#e9f3ff">Build it. Race it. Win their ride.</text></g></svg></h1>
  <div class="grow"><div id="hcars" aria-hidden="true"></div><div id="lineup" aria-hidden="true"></div></div>
  <section id="homeMenu" class="menu"></section>
@@ -38,6 +38,7 @@
 <script src="js/art.js"></script>
 <script src="js/net.js"></script>
 <script src="js/race.js"></script>
+<script src="js/music.js"></script>
 <script src="js/ui.js"></script>
 <script src="vendor/qrcode.js" defer></script>
 <script src="vendor/three.min.js" defer onload="threeReady()"></script>
