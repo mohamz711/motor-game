@@ -9,7 +9,7 @@ const games={};
 function makeGame(code){if(games[code])return games[code];const r=rng('motor-'+code);return games[code]={code,W:pick(r,WORLDS),gar:shuf(r,GNAMES).slice(0,10)}}
 
 const RULES={cash:600,payday:200,garage:200,up:[0,0,150,250],fee:[0,40,80,140],part:60,bail:100,decline:50,purse:100,maxCars:6,gp:[600,300,150]};
-const newState=code=>({code,ph:'lobby',len:1,players:[],gar:range(10).map(()=>[-1,1]),round:0,max:8,cur:0,st:'',roll:[0,0],did:0,path:null,ev:null,offer:[],race:null,sk:'',si:0,ack:{},win:null,eid:0,tv:0,bye:null});
+const newState=code=>({code,ph:'lobby',len:1,players:[],gar:range(10).map(()=>[-1,1]),round:0,max:8,cur:0,st:'',roll:[0,0],did:0,path:null,ev:null,offer:[],race:null,sk:'',si:0,ack:{},win:null,eid:0,tv:0,bye:null,out:[],pre:0});
 const roundsFor=(n,len)=>Math.max(3,(n<=2?14:n===3?11:n===4?9:n<=6?7:n<=8?5:4)+(len===0?-3:len===2?4:0));
 /* a car in someone's garage is [catalog number, engine, tires, jets] */
 const mk=c=>{const s=c[1]+c[2]+c[3];return s>=8?3:s>=4?2:1},stat=(c,i)=>CARS[c[0]][2+i]+c[1+i]+mk(c)-1,power=c=>stat(c,0)+stat(c,1)+stat(c,2),carVal=c=>PRICE[CARS[c[0]][8]]+(c[1]+c[2]+c[3])*60;
@@ -93,11 +93,16 @@ function settle(S,rnd){const R=S.race;if(R.fin||R.ms.includes(-1))return;R.fin=1
   R.cop=0;if(R.k<2&&rnd()<.17){if(S.players[a].card){S.players[a].card=0;R.cop=2}else{toJail(S,a);R.cop=1}}}
  else{const ord=range(R.who.length).filter(x=>R.who[x]>=0).sort((x,y)=>R.ms[x]-R.ms[y]||x-y);R.ord=ord;R.win=ord[0];ord.slice(0,3).forEach((o,k)=>give(S,R.who[o],RULES.gp[k]));S.players[R.who[ord[0]]].w++}}
 function crown(S){const w=S.players.map((_,j)=>worth(S,j)),m=Math.max(...w);S.win=range(w.length).filter(j=>w[j]===m);S.race=null;S.st='';S.ph='over'}
-/* somebody leaves for good: their piece, cars and money go, and their garages are for sale again */
-function drop(S,i,rnd=Math.random){const p=S.players[i];if(!p||S.ph==='over')return false;S.players.splice(i,1);if(S.ph==='lobby')return true;
+/* they come back: same piece, place, cars and cash, and every garage nobody else has bought since */
+function back(S,c,id,l,rnd=Math.random){const k=(S.out||[]).findIndex(o=>o.p.c===c);if(k<0||S.ph==='lobby'||S.ph==='over'&&!S.pre||S.players.length>9||S.players.some(p=>p.c===c||p.id===id))return false;
+ const[{p,g}]=S.out.splice(k,1),i=S.players.push({...p,id,l})-1;g.forEach(([x,lv])=>{if(S.gar[x][0]<0)S.gar[x]=[i,lv]});S.bye={n:p.n,id:++S.eid,k:1};
+ if(S.ph==='over'){const gp=S.pre===2;S.pre=0;S.win=null;S.ph='turn';S.ev=null;S.path=null;if(gp){S.round=S.max-1;S.cur=i}else S.cur=-1;advance(S,rnd)}
+ else if(S.ph==='gp'&&S.st==='pick'){S.race.who.push(i);S.race.pk.push(null)}return true}
+/* somebody leaves: their piece, cars and money go, and their garages are for sale again. What they had is kept in S.out, in case it was an accident */
+function drop(S,i,rnd=Math.random){const p=S.players[i];if(!p||S.ph==='over')return false;S.players.splice(i,1);if(S.ph==='lobby')return true;if(!p.b)S.out=[...(S.out||[]).filter(o=>o.p.c!==p.c),{p,g:S.gar.map(([o,l],x)=>[x,l,o]).filter(q=>q[2]===i).map(q=>[q[0],q[1]])}].slice(-9);const gpDone=S.ph==='gp'&&S.race?.fin,wasGp=S.ph==='gp';
  const m=x=>x>i?x-1:x,R=S.race,was=S.cur,at=R?R.who.indexOf(i):-1;S.gar=S.gar.map(([o,l])=>o===i?[-1,1]:[m(o),l]);S.path=null;S.bye={n:p.n,id:++S.eid};
  if(S.ev){if(S.ev.p===i||S.ev.q===i)S.ev=null;else{S.ev.p=m(S.ev.p);if('q'in S.ev)S.ev.q=m(S.ev.q)}}
- if(S.players.length<2||S.players.every(q=>q.b)){S.cur=0;crown(S);return true}
+ if(S.players.length<2||S.players.every(q=>q.b)){S.cur=0;crown(S);S.pre=gpDone?0:wasGp?2:1;return true}
  if(R)R.who=R.who.map(x=>x===i?-2:m(x));
  if(S.ph==='turn'){if(i===was){S.cur=i-1;advance(S,rnd);return true}S.cur=m(was);if(at>=0){S.race=null;S.st='res';event(S,{k:'off',p:S.cur})}return true}
  S.cur=0;if(S.ph!=='gp')return true;
